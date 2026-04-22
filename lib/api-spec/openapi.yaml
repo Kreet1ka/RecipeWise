@@ -1,22 +1,23 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: RecipeWise API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: recipes
+  - name: history
+  - name: stats
+  - name: profile
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +25,167 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /recipes/generate:
+    post:
+      operationId: generateRecipes
+      tags: [recipes]
+      summary: Generate recipes from a list of ingredients
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateRecipesBody"
+      responses:
+        "200":
+          description: List of generated recipes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateRecipesResponse"
+  /history:
+    get:
+      operationId: listHistory
+      tags: [history]
+      summary: List cooking history
+      parameters:
+        - in: query
+          name: category
+          schema:
+            type: string
+      responses:
+        "200":
+          description: History entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HistoryEntry"
+    post:
+      operationId: createHistory
+      tags: [history]
+      summary: Save a cooked recipe to history
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHistoryBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryEntry"
+  /history/{id}:
+    delete:
+      operationId: deleteHistory
+      tags: [history]
+      summary: Delete a history entry
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+  /history/{id}/rate:
+    post:
+      operationId: rateHistory
+      tags: [history]
+      summary: Rate a history entry
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateHistoryBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryEntry"
+  /stats/summary:
+    get:
+      operationId: getStatsSummary
+      tags: [stats]
+      summary: Get top-line statistics
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsSummary"
+  /stats/timeline:
+    get:
+      operationId: getStatsTimeline
+      tags: [stats]
+      summary: Cooking activity over time (last 30 days)
+      responses:
+        "200":
+          description: Timeline
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TimelinePoint"
+  /stats/categories:
+    get:
+      operationId: getStatsCategories
+      tags: [stats]
+      summary: Distribution of cooked recipes by category
+      responses:
+        "200":
+          description: Category breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryCount"
+  /profile:
+    get:
+      operationId: getProfile
+      tags: [profile]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+    put:
+      operationId: updateProfile
+      tags: [profile]
+      summary: Update current user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileBody"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
 components:
   schemas:
     HealthStatus:
@@ -31,6 +193,161 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
-
+      required: [status]
+    GenerateRecipesBody:
+      type: object
+      properties:
+        ingredients:
+          type: array
+          items:
+            type: string
+        diet:
+          type: array
+          items:
+            type: string
+      required: [ingredients]
+    Recipe:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        cookingTimeMinutes:
+          type: integer
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+        ingredients:
+          type: array
+          items:
+            type: string
+        steps:
+          type: array
+          items:
+            type: string
+      required: [id, name, description, category, cookingTimeMinutes, difficulty, ingredients, steps]
+    GenerateRecipesResponse:
+      type: object
+      properties:
+        recipes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Recipe"
+      required: [recipes]
+    HistoryEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        recipeName:
+          type: string
+        category:
+          type: string
+        ingredientsUsed:
+          type: array
+          items:
+            type: string
+        cookingTimeMinutes:
+          type: integer
+        rating:
+          type: integer
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+      required: [id, recipeName, category, ingredientsUsed, cookingTimeMinutes, completedAt]
+    CreateHistoryBody:
+      type: object
+      properties:
+        recipeName:
+          type: string
+        category:
+          type: string
+        ingredientsUsed:
+          type: array
+          items:
+            type: string
+        cookingTimeMinutes:
+          type: integer
+      required: [recipeName, category, ingredientsUsed, cookingTimeMinutes]
+    RateHistoryBody:
+      type: object
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+      required: [rating]
+    StatsSummary:
+      type: object
+      properties:
+        totalCooked:
+          type: integer
+        favoriteCategory:
+          type: string
+        averageCookingTimeMinutes:
+          type: integer
+        averageRating:
+          type: number
+      required: [totalCooked, favoriteCategory, averageCookingTimeMinutes, averageRating]
+    TimelinePoint:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        count:
+          type: integer
+      required: [date, count]
+    CategoryCount:
+      type: object
+      properties:
+        category:
+          type: string
+        count:
+          type: integer
+      required: [category, count]
+    Profile:
+      type: object
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+          nullable: true
+        telegramId:
+          type: string
+          nullable: true
+        dietPreferences:
+          type: array
+          items:
+            type: string
+        theme:
+          type: string
+          enum: [light, dark]
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, displayName, dietPreferences, theme, createdAt]
+    UpdateProfileBody:
+      type: object
+      properties:
+        displayName:
+          type: string
+        telegramId:
+          type: string
+          nullable: true
+        dietPreferences:
+          type: array
+          items:
+            type: string
+        theme:
+          type: string
+          enum: [light, dark]

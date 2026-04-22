@@ -1,0 +1,20 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "PaU4N6QgRt1F6kU1XHJen"
+uri = "file://artifacts/recipewise/public/images/hero.png"
+type = "image"
+title = "Cozy food cooking hero image"
+
+[[generated]]
+id = "qXoENshXml0ZlMFUqq8yH"
+uri = "file://artifacts/recipewise/public/images/showcase1.png"
+type = "image"
+title = "Delicious finished meal"
+
+[[generated]]
+id = "5nB5p6oMvwvPZuyeeQa2t"
+uri = "file://artifacts/recipewise/public/images/showcase2.png"
+type = "image"
+title = "Fresh cooking ingredients"
