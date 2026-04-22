@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { Loader2, Save, Send } from "lucide-react";
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetProfileQueryKey } from "@workspace/api-client-react";
@@ -28,6 +29,19 @@ export default function Settings() {
 
   const [displayName, setDisplayName] = useState("");
   const [telegramId, setTelegramId] = useState("");
+
+  const { data: telegramInfo } = useQuery<{
+    enabled: boolean;
+    username: string | null;
+    deepLink: string | null;
+  }>({
+    queryKey: ["telegram-info"],
+    queryFn: async () => {
+      const res = await fetch(`${import.meta.env.BASE_URL}api/telegram/info`);
+      if (!res.ok) throw new Error("Failed to fetch telegram info");
+      return res.json();
+    },
+  });
   const [dietPreferences, setDietPreferences] = useState<string[]>([]);
   const [isDark, setIsDark] = useState(false);
 
@@ -159,26 +173,47 @@ export default function Settings() {
 
           {/* Integrations */}
           <section className="bg-card p-6 md:p-8 rounded-3xl border shadow-sm">
-            <h2 className="text-xl font-bold mb-6">Уведомления Telegram</h2>
+            <h2 className="text-xl font-bold mb-6">Telegram-бот</h2>
             <p className="text-sm text-muted-foreground mb-6">
-              Привяжите Telegram-бота, чтобы получать идеи для ужина прямо в мессенджер.
+              {telegramInfo?.enabled
+                ? "Откройте бота, отправьте /start — и получайте рецепты прямо в мессенджере. Просто пришлите боту список продуктов."
+                : "Бот пока не подключён. Добавьте TELEGRAM_BOT_TOKEN в настройки, чтобы активировать."}
             </p>
-            
+
             <div className="space-y-4">
+              {telegramInfo?.enabled && telegramInfo.deepLink ? (
+                <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+                  <div className="flex-1 px-4 py-3 rounded-xl bg-background border font-mono text-sm break-all">
+                    @{telegramInfo.username}
+                  </div>
+                  <a
+                    href={telegramInfo.deepLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="shrink-0"
+                  >
+                    <Button
+                      type="button"
+                      className="h-12 px-6 rounded-xl gap-2 w-full sm:w-auto"
+                    >
+                      <Send className="w-4 h-4" /> Открыть бота
+                    </Button>
+                  </a>
+                </div>
+              ) : null}
+
               <div className="space-y-2">
                 <Label htmlFor="tg">Ваш Telegram ID</Label>
-                <div className="flex gap-2">
-                  <Input 
-                    id="tg" 
-                    placeholder="Например: 123456789"
-                    value={telegramId} 
-                    onChange={(e) => setTelegramId(e.target.value)}
-                    className="rounded-xl h-12 bg-background font-mono"
-                  />
-                  <Button variant="outline" className="h-12 px-6 rounded-xl gap-2 shrink-0 border-primary/20 text-primary hover:bg-primary/10">
-                    <Send className="w-4 h-4" /> Бот
-                  </Button>
-                </div>
+                <Input
+                  id="tg"
+                  placeholder="Заполнится автоматически после /start"
+                  value={telegramId}
+                  onChange={(e) => setTelegramId(e.target.value)}
+                  className="rounded-xl h-12 bg-background font-mono"
+                />
+                <p className="text-xs text-muted-foreground">
+                  При первом /start в боте ваш ID привяжется автоматически.
+                </p>
               </div>
             </div>
           </section>

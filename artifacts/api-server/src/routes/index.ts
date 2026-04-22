@@ -4,6 +4,7 @@ import recipesRouter from "./recipes";
 import historyRouter from "./history";
 import statsRouter from "./stats";
 import profileRouter from "./profile";
+import telegramRouter from "./telegram";
 
 const router: IRouter = Router();
 
@@ -12,5 +13,6 @@ router.use(recipesRouter);
 router.use(historyRouter);
 router.use(statsRouter);
 router.use(profileRouter);
+router.use(telegramRouter);
 
 export default router;
