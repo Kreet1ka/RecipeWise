@@ -5,6 +5,7 @@ import {
 } from "@workspace/api-zod";
 import { openai } from "../lib/ai";
 import { randomUUID } from "node:crypto";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 
@@ -27,7 +28,7 @@ const SYSTEM_PROMPT = `Ты — опытный шеф-повар из прило
 
 Шагов должно быть от 4 до 8, формулируй их кратко и понятно. Учитывай диетические ограничения строго.`;
 
-router.post("/recipes/generate", async (req, res): Promise<void> => {
+router.post("/recipes/generate", requireAuth, async (req, res): Promise<void> => {
   const parsed = GenerateRecipesBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });

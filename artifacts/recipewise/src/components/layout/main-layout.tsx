@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { useUser, useClerk } from "@clerk/react";
 
 const NAV_ITEMS = [
   { href: "/", label: "Главная", icon: Home },
@@ -32,6 +33,21 @@ const NAV_ITEMS = [
 
 export function MainLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
+  const { user } = useUser();
+  const { signOut } = useClerk();
+
+  const displayName =
+    user?.firstName ||
+    user?.username ||
+    user?.primaryEmailAddress?.emailAddress?.split("@")[0] ||
+    "Шеф";
+  const email = user?.primaryEmailAddress?.emailAddress ?? "";
+  const avatarUrl = user?.imageUrl;
+  const initials = (displayName[0] ?? "Ш").toUpperCase();
+
+  const handleSignOut = () => {
+    signOut({ redirectUrl: "/" });
+  };
 
   return (
     <div className="min-h-[100dvh] flex flex-col md:flex-row bg-background">
@@ -45,17 +61,25 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="rounded-full">
               <Avatar className="w-8 h-8 border">
-                <AvatarFallback>U</AvatarFallback>
+                {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
+                <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Мой профиль</DropdownMenuLabel>
+            <DropdownMenuLabel>
+              <div className="font-medium">{displayName}</div>
+              {email ? (
+                <div className="text-xs text-muted-foreground font-normal">{email}</div>
+              ) : null}
+            </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <Link href="/settings">
               <DropdownMenuItem className="cursor-pointer">Настройки</DropdownMenuItem>
             </Link>
-            <DropdownMenuItem>Выйти</DropdownMenuItem>
+            <DropdownMenuItem className="cursor-pointer" onClick={handleSignOut}>
+              Выйти
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
@@ -86,11 +110,14 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="w-full justify-start gap-3 h-12 px-2 hover:bg-secondary rounded-xl">
                 <Avatar className="w-8 h-8 border">
-                  <AvatarFallback className="bg-primary/10 text-primary">Вы</AvatarFallback>
+                  {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
+                  <AvatarFallback className="bg-primary/10 text-primary">{initials}</AvatarFallback>
                 </Avatar>
-                <div className="flex-1 text-left">
-                  <p className="text-sm font-medium leading-none">Пользователь</p>
-                  <p className="text-xs text-muted-foreground mt-1">Шеф-повар</p>
+                <div className="flex-1 text-left min-w-0">
+                  <p className="text-sm font-medium leading-none truncate">{displayName}</p>
+                  <p className="text-xs text-muted-foreground mt-1 truncate">
+                    {email || "Шеф-повар"}
+                  </p>
                 </div>
               </Button>
             </DropdownMenuTrigger>
@@ -102,7 +129,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
                   <Settings className="w-4 h-4" /> Настройки
                 </DropdownMenuItem>
               </Link>
-              <DropdownMenuItem className="text-destructive gap-2">
+              <DropdownMenuItem className="text-destructive gap-2 cursor-pointer" onClick={handleSignOut}>
                 <LogOut className="w-4 h-4" /> Выйти
               </DropdownMenuItem>
             </DropdownMenuContent>

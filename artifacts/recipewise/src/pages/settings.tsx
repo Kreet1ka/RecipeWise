@@ -30,18 +30,31 @@ export default function Settings() {
   const [displayName, setDisplayName] = useState("");
   const [telegramId, setTelegramId] = useState("");
 
-  const { data: telegramInfo } = useQuery<{
+  const { data: telegramInfo, refetch: refetchTelegram } = useQuery<{
     enabled: boolean;
     username: string | null;
     deepLink: string | null;
+    linked: boolean;
   }>({
     queryKey: ["telegram-info"],
     queryFn: async () => {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/telegram/info`);
+      const res = await fetch(`${import.meta.env.BASE_URL}api/telegram/info`, {
+        credentials: "include",
+      });
       if (!res.ok) throw new Error("Failed to fetch telegram info");
       return res.json();
     },
+    refetchInterval: 5000,
   });
+
+  const handleUnlink = async () => {
+    await fetch(`${import.meta.env.BASE_URL}api/telegram/unlink`, {
+      method: "POST",
+      credentials: "include",
+    });
+    await refetchTelegram();
+    queryClient.invalidateQueries({ queryKey: getGetProfileQueryKey() });
+  };
   const [dietPreferences, setDietPreferences] = useState<string[]>([]);
   const [isDark, setIsDark] = useState(false);
 
@@ -174,48 +187,53 @@ export default function Settings() {
           {/* Integrations */}
           <section className="bg-card p-6 md:p-8 rounded-3xl border shadow-sm">
             <h2 className="text-xl font-bold mb-6">Telegram-бот</h2>
-            <p className="text-sm text-muted-foreground mb-6">
-              {telegramInfo?.enabled
-                ? "Откройте бота, отправьте /start — и получайте рецепты прямо в мессенджере. Просто пришлите боту список продуктов."
-                : "Бот пока не подключён. Добавьте TELEGRAM_BOT_TOKEN в настройки, чтобы активировать."}
-            </p>
 
-            <div className="space-y-4">
-              {telegramInfo?.enabled && telegramInfo.deepLink ? (
+            {!telegramInfo?.enabled ? (
+              <p className="text-sm text-muted-foreground">
+                Бот пока не подключён. Администратору нужно задать TELEGRAM_BOT_TOKEN.
+              </p>
+            ) : telegramInfo.linked ? (
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Telegram-бот привязан к вашему аккаунту. Пришлите боту список продуктов, и он ответит рецептами.
+                </p>
                 <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
                   <div className="flex-1 px-4 py-3 rounded-xl bg-background border font-mono text-sm break-all">
                     @{telegramInfo.username}
                   </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleUnlink}
+                    className="h-12 px-6 rounded-xl shrink-0"
+                  >
+                    Отвязать
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Нажмите кнопку ниже — откроется бот с уникальной ссылкой для привязки.
+                  После /start в Telegram бот будет знать, что это ваш аккаунт.
+                </p>
+                {telegramInfo.deepLink ? (
                   <a
                     href={telegramInfo.deepLink}
                     target="_blank"
                     rel="noreferrer"
-                    className="shrink-0"
+                    className="block"
                   >
                     <Button
                       type="button"
                       className="h-12 px-6 rounded-xl gap-2 w-full sm:w-auto"
                     >
-                      <Send className="w-4 h-4" /> Открыть бота
+                      <Send className="w-4 h-4" /> Привязать @{telegramInfo.username}
                     </Button>
                   </a>
-                </div>
-              ) : null}
-
-              <div className="space-y-2">
-                <Label htmlFor="tg">Ваш Telegram ID</Label>
-                <Input
-                  id="tg"
-                  placeholder="Заполнится автоматически после /start"
-                  value={telegramId}
-                  onChange={(e) => setTelegramId(e.target.value)}
-                  className="rounded-xl h-12 bg-background font-mono"
-                />
-                <p className="text-xs text-muted-foreground">
-                  При первом /start в боте ваш ID привяжется автоматически.
-                </p>
+                ) : null}
               </div>
-            </div>
+            )}
           </section>
 
           <div className="flex justify-end pt-4">

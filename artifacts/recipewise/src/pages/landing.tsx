@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ChefHat, Mic, Sparkles, Timer, ArrowRight, Github, Twitter, MessageCircle } from "lucide-react";
 import { AspectRatio } from "@/components/ui/aspect-ratio";
+import { Show, SignInButton, SignUpButton } from "@clerk/react";
 
 export default function Landing() {
   return (
@@ -11,12 +12,26 @@ export default function Landing() {
           <ChefHat className="w-6 h-6" />
           RecipeWise
         </div>
-        <nav className="flex items-center gap-4">
-          <Link href="/cook">
-            <Button className="rounded-full font-medium shadow-md shadow-primary/20">
-              Попробовать <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
-          </Link>
+        <nav className="flex items-center gap-3">
+          <Show when="signed-out">
+            <SignInButton mode="modal">
+              <Button variant="ghost" className="rounded-full font-medium">
+                Войти
+              </Button>
+            </SignInButton>
+            <SignUpButton mode="modal">
+              <Button className="rounded-full font-medium shadow-md shadow-primary/20">
+                Регистрация <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </SignUpButton>
+          </Show>
+          <Show when="signed-in">
+            <Link href="/cook">
+              <Button className="rounded-full font-medium shadow-md shadow-primary/20">
+                Открыть кухню <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </Link>
+          </Show>
         </nav>
       </header>
 
@@ -35,11 +50,20 @@ export default function Landing() {
               Назовите продукты — получите рецепты от AI-шефа. Забудьте о проблеме "что приготовить на ужин".
             </p>
             <div className="pt-4 animate-in fade-in slide-in-from-bottom-7 delay-500 fill-mode-both">
-              <Link href="/cook">
-                <Button size="lg" className="rounded-full text-lg px-8 h-14 shadow-xl shadow-primary/25 hover:scale-105 transition-transform duration-300">
-                  Начать готовить
-                </Button>
-              </Link>
+              <Show when="signed-out">
+                <SignUpButton mode="modal">
+                  <Button size="lg" className="rounded-full text-lg px-8 h-14 shadow-xl shadow-primary/25 hover:scale-105 transition-transform duration-300">
+                    Начать готовить
+                  </Button>
+                </SignUpButton>
+              </Show>
+              <Show when="signed-in">
+                <Link href="/cook">
+                  <Button size="lg" className="rounded-full text-lg px-8 h-14 shadow-xl shadow-primary/25 hover:scale-105 transition-transform duration-300">
+                    Начать готовить
+                  </Button>
+                </Link>
+              </Show>
             </div>
           </div>
           <div className="flex-1 w-full relative animate-in fade-in zoom-in-95 delay-300 duration-700 fill-mode-both">

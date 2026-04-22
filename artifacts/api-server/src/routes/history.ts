@@ -8,10 +8,9 @@ import {
   RateHistoryParams,
   DeleteHistoryParams,
 } from "@workspace/api-zod";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
-
-const USER_ID = "default-user";
 
 function serialize(row: typeof historyTable.$inferSelect) {
   return {
@@ -25,14 +24,14 @@ function serialize(row: typeof historyTable.$inferSelect) {
   };
 }
 
-router.get("/history", async (req, res): Promise<void> => {
+router.get("/history", requireAuth, async (req, res): Promise<void> => {
   const params = ListHistoryQueryParams.safeParse(req.query);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
 
-  const conditions = [eq(historyTable.userId, USER_ID)];
+  const conditions = [eq(historyTable.userId, req.userId!)];
   if (params.data.category) {
     conditions.push(eq(historyTable.category, params.data.category));
   }
@@ -46,7 +45,7 @@ router.get("/history", async (req, res): Promise<void> => {
   res.json(rows.map(serialize));
 });
 
-router.post("/history", async (req, res): Promise<void> => {
+router.post("/history", requireAuth, async (req, res): Promise<void> => {
   const parsed = CreateHistoryBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -55,13 +54,13 @@ router.post("/history", async (req, res): Promise<void> => {
 
   const [row] = await db
     .insert(historyTable)
-    .values({ userId: USER_ID, ...parsed.data })
+    .values({ userId: req.userId!, ...parsed.data })
     .returning();
 
   res.status(201).json(serialize(row));
 });
 
-router.delete("/history/:id", async (req, res): Promise<void> => {
+router.delete("/history/:id", requireAuth, async (req, res): Promise<void> => {
   const params = DeleteHistoryParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -73,14 +72,14 @@ router.delete("/history/:id", async (req, res): Promise<void> => {
     .where(
       and(
         eq(historyTable.id, params.data.id),
-        eq(historyTable.userId, USER_ID),
+        eq(historyTable.userId, req.userId!),
       ),
     );
 
   res.sendStatus(204);
 });
 
-router.post("/history/:id/rate", async (req, res): Promise<void> => {
+router.post("/history/:id/rate", requireAuth, async (req, res): Promise<void> => {
   const params = RateHistoryParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -98,7 +97,7 @@ router.post("/history/:id/rate", async (req, res): Promise<void> => {
     .where(
       and(
         eq(historyTable.id, params.data.id),
-        eq(historyTable.userId, USER_ID),
+        eq(historyTable.userId, req.userId!),
       ),
     )
     .returning();

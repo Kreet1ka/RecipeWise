@@ -1,16 +1,15 @@
 import { Router, type IRouter } from "express";
 import { eq, sql, and, gte } from "drizzle-orm";
 import { db, historyTable } from "@workspace/db";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 
-const USER_ID = "default-user";
-
-router.get("/stats/summary", async (_req, res): Promise<void> => {
+router.get("/stats/summary", requireAuth, async (req, res): Promise<void> => {
   const rows = await db
     .select()
     .from(historyTable)
-    .where(eq(historyTable.userId, USER_ID));
+    .where(eq(historyTable.userId, req.userId!));
 
   const totalCooked = rows.length;
   const totalTime = rows.reduce((s, r) => s + r.cookingTimeMinutes, 0);
@@ -47,7 +46,7 @@ router.get("/stats/summary", async (_req, res): Promise<void> => {
   });
 });
 
-router.get("/stats/timeline", async (_req, res): Promise<void> => {
+router.get("/stats/timeline", requireAuth, async (req, res): Promise<void> => {
   const since = new Date();
   since.setDate(since.getDate() - 29);
   since.setHours(0, 0, 0, 0);
@@ -60,7 +59,7 @@ router.get("/stats/timeline", async (_req, res): Promise<void> => {
     .from(historyTable)
     .where(
       and(
-        eq(historyTable.userId, USER_ID),
+        eq(historyTable.userId, req.userId!),
         gte(historyTable.completedAt, since),
       ),
     )
@@ -78,14 +77,14 @@ router.get("/stats/timeline", async (_req, res): Promise<void> => {
   res.json(out);
 });
 
-router.get("/stats/categories", async (_req, res): Promise<void> => {
+router.get("/stats/categories", requireAuth, async (req, res): Promise<void> => {
   const rows = await db
     .select({
       category: historyTable.category,
       count: sql<number>`count(*)::int`,
     })
     .from(historyTable)
-    .where(eq(historyTable.userId, USER_ID))
+    .where(eq(historyTable.userId, req.userId!))
     .groupBy(historyTable.category);
 
   res.json(rows);

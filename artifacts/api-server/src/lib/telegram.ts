@@ -4,8 +4,6 @@ import { db, profileTable, historyTable } from "@workspace/db";
 import { openai } from "./ai";
 import { logger } from "./logger";
 
-const USER_ID = "default-user";
-
 let botInstance: Bot | null = null;
 let botUsername: string | null = null;
 
@@ -53,26 +51,37 @@ function formatRecipe(r: {
   ].join("\n");
 }
 
-async function ensureProfile() {
-  const [existing] = await db
+async function getProfileByTelegramId(telegramId: string) {
+  const [row] = await db
     .select()
     .from(profileTable)
-    .where(eq(profileTable.id, USER_ID));
-  if (existing) return existing;
-  const [created] = await db
-    .insert(profileTable)
-    .values({ id: USER_ID, displayName: "Шеф" })
-    .returning();
-  return created;
+    .where(eq(profileTable.telegramId, telegramId));
+  return row ?? null;
+}
+
+async function getProfileByLinkCode(code: string) {
+  const [row] = await db
+    .select()
+    .from(profileTable)
+    .where(eq(profileTable.telegramLinkCode, code));
+  return row ?? null;
 }
 
 export function getBotUsername(): string | null {
   return botUsername;
 }
 
-export function getBotDeepLink(): string | null {
-  return botUsername ? `https://t.me/${botUsername}` : null;
+export function getBotDeepLink(linkCode?: string): string | null {
+  if (!botUsername) return null;
+  const base = `https://t.me/${botUsername}`;
+  return linkCode ? `${base}?start=${linkCode}` : base;
 }
+
+const NOT_LINKED_MSG = [
+  "Сначала привяжите этот чат к аккаунту RecipeWise.",
+  "",
+  "Откройте приложение → Настройки → Telegram-бот и нажмите «Открыть бота».",
+].join("\n");
 
 export async function startTelegramBot(): Promise<void> {
   const token = process.env["TELEGRAM_BOT_TOKEN"];
@@ -85,37 +94,62 @@ export async function startTelegramBot(): Promise<void> {
 
   bot.command("start", async (ctx) => {
     const chatId = String(ctx.chat.id);
-    await ensureProfile();
-    await db
-      .update(profileTable)
-      .set({ telegramId: chatId })
-      .where(eq(profileTable.id, USER_ID));
+    const payload = ctx.match?.toString().trim();
 
-    await ctx.reply(
-      [
-        `Привет! Я кулинарный AI-ассистент RecipeWise.`,
-        ``,
-        `Просто пришли мне список продуктов — например:`,
-        `«курица, рис, лук, морковь»`,
-        ``,
-        `И я предложу 3 рецепта, которые можно из них приготовить.`,
-        ``,
-        `Команды:`,
-        `/start — начать заново`,
-        `/history — последние приготовления`,
-      ].join("\n"),
-    );
+    if (payload) {
+      const profile = await getProfileByLinkCode(payload);
+      if (!profile) {
+        await ctx.reply(
+          "Ссылка для привязки недействительна или устарела. Откройте Настройки в приложении ещё раз.",
+        );
+        return;
+      }
+
+      await db
+        .update(profileTable)
+        .set({ telegramId: chatId, telegramLinkCode: null })
+        .where(eq(profileTable.id, profile.id));
+
+      await ctx.reply(
+        [
+          `Готово! Этот чат привязан к аккаунту ${profile.displayName}.`,
+          "",
+          "Пришлите список продуктов (например: «курица, рис, лук»), и я предложу 3 рецепта.",
+          "",
+          "Команды:",
+          "/history — последние приготовления",
+        ].join("\n"),
+      );
+      return;
+    }
+
+    const existing = await getProfileByTelegramId(chatId);
+    if (existing) {
+      await ctx.reply(
+        `Привет, ${existing.displayName}! Пришлите список продуктов, и я предложу рецепты.`,
+      );
+      return;
+    }
+
+    await ctx.reply(NOT_LINKED_MSG);
   });
 
   bot.command("history", async (ctx) => {
+    const chatId = String(ctx.chat.id);
+    const profile = await getProfileByTelegramId(chatId);
+    if (!profile) {
+      await ctx.reply(NOT_LINKED_MSG);
+      return;
+    }
+
     const rows = await db
       .select()
       .from(historyTable)
-      .where(eq(historyTable.userId, USER_ID))
+      .where(eq(historyTable.userId, profile.id))
       .limit(5);
 
     if (rows.length === 0) {
-      await ctx.reply("Пока ничего не приготовлено. Откройте приложение и начните!");
+      await ctx.reply("Пока ничего не приготовлено.");
       return;
     }
 
@@ -132,6 +166,13 @@ export async function startTelegramBot(): Promise<void> {
   bot.on("message:text", async (ctx) => {
     const text = ctx.message.text.trim();
     if (text.startsWith("/")) return;
+
+    const chatId = String(ctx.chat.id);
+    const profile = await getProfileByTelegramId(chatId);
+    if (!profile) {
+      await ctx.reply(NOT_LINKED_MSG);
+      return;
+    }
 
     const ingredients = text
       .split(/[,\n;]+/)
@@ -152,7 +193,14 @@ export async function startTelegramBot(): Promise<void> {
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `Продукты: ${ingredients.join(", ")}` },
+          {
+            role: "user",
+            content: `Продукты: ${ingredients.join(", ")}.${
+              profile.dietPreferences.length > 0
+                ? `\nДиета: ${profile.dietPreferences.join(", ")}.`
+                : ""
+            }`,
+          },
         ],
       });
 
