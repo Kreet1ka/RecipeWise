@@ -9,6 +9,7 @@ import Landing from "@/pages/landing";
 import Cook from "@/pages/cook";
 import Recipes from "@/pages/recipes";
 import Stats from "@/pages/stats";
+import Analytics from "@/pages/analytics";
 import Settings from "@/pages/settings";
 import SignInPage from "@/pages/sign-in";
 import SignUpPage from "@/pages/sign-up";
@@ -103,6 +104,11 @@ function Router() {
       <Route path="/stats">
         <Protected>
           <Stats />
+        </Protected>
+      </Route>
+      <Route path="/analytics">
+        <Protected>
+          <Analytics />
         </Protected>
       </Route>
       <Route path="/settings">

@@ -5,6 +5,7 @@ import {
   ChefHat, 
   BookOpen, 
   BarChart3, 
+  LineChart,
   Settings,
   Menu,
   User,
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
   { href: "/cook", label: "Готовить", icon: ChefHat },
   { href: "/recipes", label: "Мои рецепты", icon: BookOpen },
   { href: "/stats", label: "Статистика", icon: BarChart3 },
+  { href: "/analytics", label: "Аналитика", icon: LineChart },
   { href: "/settings", label: "Настройки", icon: Settings },
 ];
 
